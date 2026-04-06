@@ -1,0 +1,271 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Sorteo de Equipos</title>
+  <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+    :root {
+      --green: #16a34a; --green-light: #dcfce7; --green-dark: #14532d;
+      --red: #dc2626; --gray: #f4f4f5; --gray2: #e4e4e7; --gray3: #a1a1aa;
+      --text: #18181b; --text2: #52525b; --white: #ffffff; --radius: 14px;
+    }
+    body { font-family: 'Inter', sans-serif; background: #0f172a; min-height: 100vh; display: flex; align-items: flex-start; justify-content: center; }
+    .app { width: 100%; max-width: 430px; min-height: 100vh; background: #ffffff; display: flex; flex-direction: column; }
+    .header { background: #0f172a; padding: 28px 20px 24px; text-align: center; }
+    .header h1 { font-family: 'Bebas Neue', sans-serif; font-size: 38px; letter-spacing: 2px; color: #fff; line-height: 1; }
+    .header p { font-size: 13px; color: #94a3b8; margin-top: 4px; }
+    .body { padding: 24px 20px; flex: 1; }
+    .screen { display: none; }
+    .screen.active { display: block; }
+    .label { font-size: 14px; color: var(--text2); margin-bottom: 10px; font-weight: 500; }
+    .big-input { width: 100%; padding: 16px 18px; font-size: 17px; font-family: 'Inter', sans-serif; border: 1.5px solid var(--gray2); border-radius: var(--radius); background: var(--white); color: var(--text); outline: none; transition: border-color 0.15s; -webkit-appearance: none; }
+    .big-input:focus { border-color: var(--green); }
+    .err { color: var(--red); font-size: 13px; margin: 6px 0 10px; min-height: 18px; }
+    .btn { width: 100%; padding: 17px; font-size: 16px; font-weight: 600; font-family: 'Inter', sans-serif; border: none; border-radius: var(--radius); cursor: pointer; transition: opacity 0.1s, transform 0.08s; margin-top: 10px; letter-spacing: 0.3px; }
+    .btn:active { transform: scale(0.97); opacity: 0.88; }
+    .btn-primary { background: var(--green); color: #fff; }
+    .btn-outline { background: transparent; color: var(--text); border: 1.5px solid var(--gray2); }
+    .btn-wa { background: #25D366; color: #fff; }
+    .num-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin: 16px 0; }
+    .num-tile { aspect-ratio: 1; font-family: 'Bebas Neue', sans-serif; font-size: 36px; display: flex; align-items: center; justify-content: center; border-radius: var(--radius); border: 1.5px solid var(--gray2); background: var(--white); color: var(--text); cursor: pointer; transition: background 0.1s, transform 0.08s; user-select: none; position: relative; }
+    .num-tile:active { transform: scale(0.92); background: var(--gray); }
+    .num-tile.taken { background: var(--gray); color: var(--gray3); border-color: var(--gray2); cursor: not-allowed; pointer-events: none; }
+    .num-tile.taken::after { content: ''; position: absolute; width: 60%; height: 1.5px; background: var(--gray3); border-radius: 2px; transform: rotate(-35deg); }
+    .reveal-box { background: var(--green-light); border-radius: var(--radius); padding: 28px 20px; text-align: center; margin: 8px 0 20px; }
+    .reveal-box .num-label { font-size: 13px; color: var(--green-dark); font-weight: 500; margin-bottom: 6px; }
+    .reveal-box .team-name { font-family: 'Bebas Neue', sans-serif; font-size: 42px; letter-spacing: 1.5px; color: var(--green-dark); line-height: 1.1; }
+    .divider { height: 1px; background: var(--gray2); margin: 20px 0; }
+    .list-title { font-size: 13px; font-weight: 600; color: var(--text2); letter-spacing: 0.8px; text-transform: uppercase; margin-bottom: 12px; }
+    .list-row { display: flex; align-items: center; justify-content: space-between; padding: 13px 14px; background: var(--gray); border-radius: 10px; margin-bottom: 8px; }
+    .list-row .left { display: flex; align-items: center; gap: 10px; }
+    .list-row .pill { font-family: 'Bebas Neue', sans-serif; font-size: 18px; width: 32px; height: 32px; border-radius: 8px; background: #0f172a; color: #fff; display: flex; align-items: center; justify-content: center; }
+    .list-row .name { font-size: 15px; font-weight: 500; color: var(--text); }
+    .list-row .team { font-size: 13px; color: var(--text2); }
+    .loading { text-align: center; padding: 40px 0; color: var(--text2); font-size: 15px; }
+    .spinner { width: 32px; height: 32px; border: 3px solid var(--gray2); border-top-color: var(--green); border-radius: 50%; animation: spin 0.7s linear infinite; margin: 0 auto 12px; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .info-box { background: #f0f9ff; border: 1.5px solid #bae6fd; border-radius: var(--radius); padding: 14px 16px; font-size: 13px; color: #0369a1; margin-bottom: 16px; }
+    .slots-left { font-size: 13px; color: var(--text2); margin-bottom: 16px; }
+  </style>
+</head>
+<body>
+<div class="app">
+  <div class="header">
+    <h1>Sorteo de Equipos</h1>
+    <p>Champions League</p>
+  </div>
+
+  <div class="body">
+
+    <div id="s-loading" class="screen active">
+      <div class="loading">
+        <div class="spinner"></div>
+        Cargando sorteo...
+      </div>
+    </div>
+
+    <div id="s-name" class="screen">
+      <p class="label">Escribe tu nombre para participar</p>
+      <input class="big-input" id="inp-name" type="text" placeholder="Tu nombre completo" maxlength="40" autocomplete="off" autocorrect="off" />
+      <p id="err-name" class="err"></p>
+      <button class="btn btn-primary" onclick="goToPick()">Continuar →</button>
+    </div>
+
+    <div id="s-pick" class="screen">
+      <p class="label">Hola <strong id="lbl-name"></strong>, elige tu número:</p>
+      <p style="font-size:12px;color:var(--gray3);margin-top:2px;">Los números tachados ya fueron tomados.</p>
+      <div class="num-grid" id="num-grid"></div>
+    </div>
+
+    <div id="s-saving" class="screen">
+      <div class="loading">
+        <div class="spinner"></div>
+        Guardando tu selección...
+      </div>
+    </div>
+
+    <div id="s-reveal" class="screen">
+      <div class="reveal-box">
+        <p class="num-label">Número <span id="r-num"></span> — tu equipo es:</p>
+        <p class="team-name" id="r-team"></p>
+      </div>
+      <button class="btn btn-outline" onclick="goToName()">Listo, siguiente persona</button>
+    </div>
+
+    <div id="s-done" class="screen">
+      <div class="reveal-box" style="margin-bottom:20px;">
+        <p class="num-label" style="font-size:15px;">¡Sorteo completo!</p>
+        <p class="team-name" style="font-size:28px;">Todos los equipos asignados</p>
+      </div>
+      <p class="list-title">Lista final</p>
+      <div id="list-rows-final"></div>
+      <button class="btn btn-wa" style="margin-top:16px;" onclick="shareWA()">Compartir en WhatsApp</button>
+    </div>
+
+    <div id="s-error" class="screen">
+      <div class="reveal-box" style="background:#fef2f2;">
+        <p class="num-label" style="color:#991b1b;">Ocurrió un error</p>
+        <p class="team-name" style="font-size:22px;color:#991b1b;" id="err-msg">Intenta recargar la página.</p>
+      </div>
+      <button class="btn btn-outline" onclick="location.reload()">Recargar</button>
+    </div>
+
+  </div>
+</div>
+
+<script>
+  const SUPABASE_URL = "https://ixdxwornfzvjgrtlerte.supabase.co";
+  const SUPABASE_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Iml4ZHh3b3JuZnp2amdydGxlcnRlIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzU0NDM4OTksImV4cCI6MjA5MTAxOTg5OX0.nmnqq6w6Lnnff_MG53kPfmYbzAvY64d1kaR3Aqk-0cw";
+
+  const { createClient } = supabase;
+  const db = createClient(SUPABASE_URL, SUPABASE_KEY);
+
+  const TEAMS = {
+    1:"PSG", 2:"Liverpool", 3:"Real Madrid", 4:"Bayern München",
+    5:"FC Barcelona", 6:"Atlético de Madrid", 7:"Sporting CP", 8:"Arsenal"
+  };
+
+  let takenNums = new Set();
+  let participants = [];
+  let currentName = "";
+
+  function show(id) {
+    document.querySelectorAll(".screen").forEach(s => s.classList.remove("active"));
+    document.getElementById(id).classList.add("active");
+    window.scrollTo(0, 0);
+  }
+
+  function showError(msg) {
+    document.getElementById("err-msg").textContent = msg || "Intenta recargar la página.";
+    show("s-error");
+  }
+
+  async function init() {
+    try {
+      const { data, error } = await db.from("participantes").select("*").order("numero");
+      if (error) throw error;
+
+      participants = data || [];
+      takenNums = new Set(participants.map(p => p.numero));
+
+      if (takenNums.size >= 8) {
+        renderFinalList();
+        show("s-done");
+      } else {
+        show("s-name");
+      }
+
+      subscribeRealtime();
+    } catch (e) {
+      showError("No se pudo conectar. Verifica tu conexión.");
+    }
+  }
+
+  function subscribeRealtime() {
+    db.channel("participantes-changes")
+      .on("postgres_changes", { event: "INSERT", schema: "public", table: "participantes" }, payload => {
+        const p = payload.new;
+        if (!participants.find(x => x.id === p.id)) {
+          participants.push(p);
+          takenNums.add(p.numero);
+          const currentScreen = document.querySelector(".screen.active")?.id;
+          if (currentScreen === "s-pick") buildGrid();
+        }
+      })
+      .subscribe();
+  }
+
+  function buildGrid() {
+    const g = document.getElementById("num-grid");
+    g.innerHTML = "";
+    for (let i = 1; i <= 8; i++) {
+      const d = document.createElement("div");
+      d.className = "num-tile" + (takenNums.has(i) ? " taken" : "");
+      d.textContent = i;
+      if (!takenNums.has(i)) d.onclick = () => pick(i);
+      g.appendChild(d);
+    }
+  }
+
+  function goToPick() {
+    const v = document.getElementById("inp-name").value.trim();
+    const err = document.getElementById("err-name");
+    if (!v) { err.textContent = "Por favor escribe tu nombre."; return; }
+    if (participants.find(p => p.nombre.toLowerCase() === v.toLowerCase())) {
+      err.textContent = "Este nombre ya participó."; return;
+    }
+    err.textContent = "";
+    currentName = v;
+    document.getElementById("lbl-name").textContent = v;
+    buildGrid();
+    show("s-pick");
+  }
+
+  async function pick(num) {
+    if (takenNums.has(num)) {
+      buildGrid();
+      return;
+    }
+    show("s-saving");
+    try {
+      const { data, error } = await db.from("participantes").insert([{ nombre: currentName, numero: num }]).select();
+      if (error) throw error;
+      const p = data[0];
+      participants.push(p);
+      takenNums.add(num);
+      document.getElementById("r-num").textContent = num;
+      document.getElementById("r-team").textContent = TEAMS[num];
+      show("s-reveal");
+    } catch (e) {
+      if (e.code === "23505") {
+        takenNums.add(num);
+        buildGrid();
+        show("s-pick");
+      } else {
+        showError("No se pudo guardar tu elección. Intenta de nuevo.");
+      }
+    }
+  }
+
+  function goToName() {
+    document.getElementById("inp-name").value = "";
+    document.getElementById("err-name").textContent = "";
+    if (takenNums.size >= 8) {
+      renderFinalList();
+      show("s-done");
+      return;
+    }
+    show("s-name");
+  }
+
+  function renderFinalList() {
+    const rows = document.getElementById("list-rows-final");
+    rows.innerHTML = "";
+    const sorted = [...participants].sort((a, b) => a.numero - b.numero);
+    sorted.forEach(p => {
+      const d = document.createElement("div");
+      d.className = "list-row";
+      d.innerHTML = `<div class="left"><div class="pill">${p.numero}</div><span class="name">${p.nombre}</span></div><span class="team">${TEAMS[p.numero]}</span>`;
+      rows.appendChild(d);
+    });
+  }
+
+  function shareWA() {
+    const sorted = [...participants].sort((a, b) => a.numero - b.numero);
+    let msg = "⚽ *Sorteo de equipos* ⚽\n\n";
+    sorted.forEach(p => { msg += `${p.numero}. ${p.nombre} → ${TEAMS[p.numero]}\n`; });
+    window.location.href = "https://api.whatsapp.com/send?text=" + encodeURIComponent(msg);
+  }
+
+  document.getElementById("inp-name").addEventListener("keydown", e => {
+    if (e.key === "Enter") goToPick();
+  });
+
+  init();
+</script>
+</body>
+</html>
